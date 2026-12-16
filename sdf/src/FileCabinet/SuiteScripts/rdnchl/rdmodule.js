@@ -8,6 +8,18 @@ define(['N/http', 'N/https', 'N/file', 'N/encode', './npiconfig', 'N/cache', 'N/
         const REFRESH_TOKEN_MS = 12 * 60 * 60 * 1000
         // renew a little early so a token does not expire while a request is on its way
         const TOKEN_MARGIN_MS = 30 * 1000
+        // NCHL rejects a whole batch with 099 "INVALID PARAMETER LENGTH" when a remark is longer than this
+        // (live IPS, 16 Dec 2026: 52 characters refused, 26 accepted). Remarks are not part of the signed token.
+        const REMARKS_MAX = 50
+
+        function capremarks(instructions) {
+            instructions.forEach(line => {
+                if (line.remarks) {
+                    line.remarks = String(line.remarks).replace(/\s+/g, ' ').trim().slice(0, REMARKS_MAX)
+                }
+            })
+            return instructions
+        }
 
         /**
          * NCHL connection: the default one (npiconfig, through the relay) for payments, or the NPI Billers one
@@ -627,10 +639,10 @@ define(['N/http', 'N/https', 'N/file', 'N/encode', './npiconfig', 'N/cache', 'N/
                         transactionsString.push(transtr)
                     })
                     transtr = transactionsString.join(',')
-                    requestBody.nchlIpsTransactionDetailList = instruction
+                    requestBody.nchlIpsTransactionDetailList = capremarks(instruction)
                 } else {
                     transtr = `${instruction.instructionId},${instruction.creditorAgent},${instruction.creditorBranch},${instruction.creditorAccount},${instruction.amount}`
-                    requestBody.nchlIpsTransactionDetailList = [instruction]
+                    requestBody.nchlIpsTransactionDetailList = capremarks([instruction])
                 }
                 //const transtr = `${instruction.instructionId},${instruction.creditorAgent},${instruction.creditorBranch},${instruction.creditorAccount},${instruction.amount}`
                 requestBody.token = this.sigtoken({batchstr: batchstr, transtr: transtr})
@@ -668,10 +680,10 @@ define(['N/http', 'N/https', 'N/file', 'N/encode', './npiconfig', 'N/cache', 'N/
                         transactionsString.push(transtr)
                     })
                     transtr = transactionsString.join(',')
-                    requestBody.cipsTransactionDetailList = instruction
+                    requestBody.cipsTransactionDetailList = capremarks(instruction)
                 } else {
                     transtr = `${instruction.instructionId},${instruction.creditorAgent},${instruction.creditorBranch},${instruction.creditorAccount},${instruction.amount}`
-                    requestBody.cipsTransactionDetailList = [instruction]
+                    requestBody.cipsTransactionDetailList = capremarks([instruction])
                 }
                 requestBody.token = this.sigtoken({batchstr: batchstr, transtr: transtr})
                 log.debug({title: 'POSTCIPS_REQ_BODY', details: requestBody})
